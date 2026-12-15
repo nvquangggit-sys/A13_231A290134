@@ -91,7 +91,9 @@ public class FormActivity extends AppCompatActivity {
         edtMaSv.setText(sv.getMaSv());
         edtHoTen.setText(sv.getHoTen());
         edtLop.setText(sv.getLop());
-        edtDiem.setText(sv.diemHienThi());
+        // Dùng String.valueOf (không dùng diemHienThi %.1f) để không làm tròn
+        // điểm 2 chữ số (ví dụ 8.55) khi mở form sửa rồi bấm Cập nhật.
+        edtDiem.setText(String.valueOf(sv.getDiem()));
         edtEmail.setText(sv.getEmail() == null ? "" : sv.getEmail());
     }
 

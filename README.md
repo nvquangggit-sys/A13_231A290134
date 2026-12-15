@@ -55,17 +55,19 @@ TrashActivity ┘
 
 ## Cấu trúc thư mục
 
+Số trong ngoặc là tổng số dòng thực tế của tệp (đếm cả dòng trống):
+
 ```
 app/src/main/java/vn/edu/vhu/ltdd/a13crud/
-├── MainActivity.java       // toolbar, SearchView, sắp xếp, xóa, CSV, thống kê (273 dòng)
-├── FormActivity.java       // một form cho thêm mới + sửa, kiểm tra 3 lớp (158)
-├── TrashActivity.java      // thùng rác: khôi phục, xóa vĩnh viễn, dọn sạch (132)
-├── SinhVienDao.java        // toàn bộ SQL: CRUD, LIKE, ORDER BY, giao dịch (371)
-├── DbHelper.java           // DB_VERSION 4, onCreate/onUpgrade/onDowngrade (139)
-├── SinhVienAdapter.java    // adapter danh sách chính, interface OnSuKien (76)
-├── ThungRacAdapter.java    // adapter danh sách thùng rác (76)
-├── XuatCsv.java            // ghi CSV UTF-8 có BOM (66)
-└── SinhVien.java           // mô hình Serializable 8 trường (62)
+├── MainActivity.java       // toolbar, SearchView, sắp xếp, xóa, CSV, thống kê (315 dòng)
+├── FormActivity.java       // một form cho thêm mới + sửa, kiểm tra 3 lớp (185)
+├── TrashActivity.java      // thùng rác: khôi phục, xóa vĩnh viễn, dọn sạch (155)
+├── SinhVienDao.java        // toàn bộ SQL: CRUD, LIKE, ORDER BY, giao dịch (413)
+├── DbHelper.java           // DB_VERSION 4, onCreate/onUpgrade/onDowngrade (161)
+├── SinhVienAdapter.java    // adapter danh sách chính, interface OnSuKien (91)
+├── ThungRacAdapter.java    // adapter danh sách thùng rác (90)
+├── XuatCsv.java            // ghi CSV UTF-8 có BOM (75)
+└── SinhVien.java           // mô hình Serializable 8 trường (79)
 
 app/src/main/res/
 ├── layout/activity_main.xml, activity_form.xml, activity_trash.xml,
@@ -115,13 +117,31 @@ Lịch sử phiên bản:
 
 ```java
 @Override
-public void onUpgrade(SQLiteDatabase db, int cu, int moi) {
-    if (cu < 2) db.execSQL("ALTER TABLE sinh_vien ADD COLUMN email TEXT");
-    if (cu < 3) { /* thêm bảng lop + cột lop_id, backfill */ }
-    if (cu < 4) {
-        db.execSQL("ALTER TABLE sinh_vien ADD COLUMN da_xoa INTEGER NOT NULL DEFAULT 0");
-        db.execSQL("CREATE INDEX idx_sinh_vien_da_xoa ON sinh_vien (da_xoa)");
-        Log.d(TAG, "onUpgrade " + cu + " → " + moi);
+public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+    Log.w(TAG, "onUpgrade " + oldVersion + " → " + newVersion);
+
+    if (oldVersion < 2) {
+        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN " + COL_EMAIL + " TEXT");
+        Log.d(TAG, "  · đã thêm cột " + COL_EMAIL);
+    }
+    if (oldVersion < 3) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_LOP + " (" +
+                COL_LOP_PK + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                COL_TEN_LOP + " TEXT NOT NULL UNIQUE)");
+        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN " + COL_LOP_ID + " INTEGER");
+        db.execSQL("INSERT OR IGNORE INTO " + TABLE_LOP + " (" + COL_TEN_LOP + ") " +
+                "SELECT DISTINCT " + COL_LOP + " FROM " + TABLE +
+                " WHERE " + COL_LOP + " IS NOT NULL AND " + COL_LOP + " <> ''");
+        db.execSQL("UPDATE " + TABLE + " SET " + COL_LOP_ID + " = " +
+                "(SELECT " + COL_LOP_PK + " FROM " + TABLE_LOP +
+                " WHERE " + COL_TEN_LOP + " = " + TABLE + "." + COL_LOP + ")");
+        Log.d(TAG, "  · đã thêm bảng " + TABLE_LOP + " và cột " + COL_LOP_ID);
+    }
+    if (oldVersion < 4) {
+        db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN " + COL_DA_XOA +
+                " INTEGER NOT NULL DEFAULT 0");
+        db.execSQL(SQL_CREATE_INDEX);
+        Log.d(TAG, "  · đã thêm cột " + COL_DA_XOA + " (xóa mềm)");
     }
 }
 ```
@@ -155,23 +175,33 @@ lại khi cài đè; báo cáo giải thích rõ và đối chiếu thêm bằng
 
 ```java
 // LIKE: % nằm trong tham số, giá trị không bao giờ thành mã lệnh
-String mau = "%" + tuKhoa.trim() + "%";
-db.query(TABLE, null,
-        "(" + COL_HO_TEN + " LIKE ? OR " + COL_MA_SV + " LIKE ? OR " + COL_LOP + " LIKE ?)"
-        + " AND " + DK_CON,
-        new String[]{mau, mau, mau}, null, null, cotSapXep(kieu));
+String dieuKien = DK_CON;
+String[] thamSo = null;
+if (!TextUtils.isEmpty(tuKhoa)) {
+    dieuKien = "(" + DbHelper.COL_HO_TEN + " LIKE ? OR "
+            + DbHelper.COL_MA_SV + " LIKE ? OR "
+            + DbHelper.COL_LOP + " LIKE ?) AND " + DK_CON;
+    String mau = "%" + tuKhoa.trim() + "%";
+    thamSo = new String[]{mau, mau, mau};
+}
+Cursor c = db.query(DbHelper.TABLE, null, dieuKien, thamSo,
+        null, null, cotSapXep(kieuSapXep));
 
 // ORDER BY: tên cột không thể đi qua ?, nên dùng danh sách trắng
 private String cotSapXep(int kieu) {
-    if (kieu == SX_DIEM_GIAM) return COL_DIEM + " DESC";
-    if (kieu == SX_MA_SV)     return COL_MA_SV + " ASC";
-    return COL_HO_TEN + " COLLATE NOCASE ASC";
+    switch (kieu) {
+        case SX_DIEM_GIAM: return DbHelper.COL_DIEM + " DESC";
+        case SX_MA_SV:     return DbHelper.COL_MA_SV + " ASC";
+        case SX_HO_TEN:
+        default:           return DbHelper.COL_HO_TEN + " COLLATE NOCASE ASC";
+    }
 }
 ```
 
 ## Xóa mềm, Thùng rác và Hoàn tác
 
-- Xóa thường chỉ đặt `da_xoa = 1`; mọi truy vấn đọc lọc `da_xoa = 0`.
+- Xóa thường chỉ đặt `da_xoa = 1`; mọi truy vấn đọc danh sách/thống kê lọc `da_xoa = 0`
+  (riêng `trungMaSv` cố ý không lọc để khớp ràng buộc `UNIQUE`).
 - Snackbar **Hoàn tác** đặt cờ về 0 — bản ghi giữ nguyên `id`, không tăng `AUTOINCREMENT`,
   không mất liên kết `lop_id`.
 - `TrashActivity` cho **Khôi phục**, **Xóa vĩnh viễn** (`DELETE` thật, chỉ khi `da_xoa = 1`)
@@ -196,7 +226,7 @@ set JAVA_HOME=C:\Program Files\Android\Android Studio\jbr
 gradlew.bat assembleDebug
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk` (6.939.953 byte, `versionCode 4`).
+APK: `app/build/outputs/apk/debug/app-debug.apk` (6.962.095 byte, `versionCode 4`).
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk

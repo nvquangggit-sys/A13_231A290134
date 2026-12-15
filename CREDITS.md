@@ -36,14 +36,19 @@
 - Gradle 9.5.0, Android Gradle Plugin 9.3.3, compileSdk 36 / minSdk 24 / targetSdk 36
 - Emulator Pixel 6 API 34 (1080 × 2400, 420 dpi)
 - `adb` (screencap, screenrecord, force-stop, run-as, pull), Database Inspector
-- ffmpeg (ghép video demo), Word (DOCX → PDF), PyMuPDF (kiểm tra PDF)
+- `adb screenrecord` (quay video demo), ffmpeg (kiểm tra thông số video), Word (DOCX → PDF),
+  PyMuPDF (kiểm tra PDF), Python (tạo báo cáo, đo số liệu)
 - Ảnh minh chứng là ảnh chụp thật từ emulator và cửa sổ Database Inspector; không chỉnh sửa nội dung.
 
 ## Thư viện dùng trong project
 
-- AndroidX AppCompat 1.8.0
-- Material Components 1.14.0 (MaterialToolbar, MaterialButton, TextInputLayout, Snackbar,
-  MaterialAlertDialogBuilder, FloatingActionButton)
+- AndroidX AppCompat 1.8.0 (AppCompatActivity, AlertDialog, SearchView, Toolbar qua
+  `setSupportActionBar`)
+- Material Components 1.14.0 (MaterialToolbar, FloatingActionButton, Snackbar; theme
+  `Theme.Material3.Light.NoActionBar`)
 - AndroidX RecyclerView 1.3.2
+- AndroidX Activity / Core (EdgeToEdge, ActivityResultLauncher, ViewCompat — đi kèm AppCompat)
+- Ô nhập, nút bấm và hộp thoại còn lại dùng `EditText`, `Button`, `TextView`, `AlertDialog` của
+  AndroidX AppCompat / nền tảng Android
 
 Không dùng ORM hay thư viện SQLite bên thứ ba; toàn bộ SQL viết tay trong `SinhVienDao`.
